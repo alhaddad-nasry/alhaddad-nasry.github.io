@@ -1,0 +1,41 @@
+baseURL = "https://alhaddad-nasry.github.io/"
+locale = "en-us"
+title = "Nasry Al-Haddad"
+theme = "PaperMod"
+enableRobotsTXT = true
+buildDrafts = false
+
+[params]
+  author = "Nasry Al-Haddad"
+  description = "Engineering, science, research and exploration."
+  defaultTheme = "auto"
+  ShowReadingTime = true
+  ShowPostNavLinks = true
+  ShowBreadCrumbs = true
+  ShowCodeCopyButtons = true
+  ShowToc = true
+  mainSections = ["articles"]
+
+[params.homeInfoParams]
+  Title = "Nasry Al-Haddad"
+  Content = "Engineering, science, research and exploration."
+
+[outputs]
+  home = ["HTML", "RSS", "JSON"]
+
+[[menu.main]]
+  name = "Articles"
+  url = "/articles/"
+  weight = 10
+[[menu.main]]
+  name = "Archive"
+  url = "/archive/"
+  weight = 20
+[[menu.main]]
+  name = "Search"
+  url = "/search/"
+  weight = 30
+[[menu.main]]
+  name = "About"
+  url = "/about/"
+  weight = 40
