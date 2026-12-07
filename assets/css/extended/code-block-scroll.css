@@ -1,0 +1,7 @@
+/* Keep long code samples readable without extending their horizontal scrollbar
+   beyond the viewport. Short samples retain their natural height. */
+.md-content pre code {
+    max-height: 60vh;
+    overflow: auto;
+    scrollbar-width: auto;
+}
