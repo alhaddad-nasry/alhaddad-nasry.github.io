@@ -6,7 +6,8 @@
     "Hugo",
     "Trilium",
     "GitHub"
-  ]
+  ],
+  "lastmod": "2026-12-07"
 }
 
 I wanted a public website where I could share selected technical articles, experiments and research findings without maintaining a second copy of every note I write. The idea is to keep Trilium Notes as my private authoring environment and use Hugo and GitHub Pages for publishing.
@@ -288,34 +289,37 @@ The test establishes basic Markdown compatibility, not complete fidelity for ima
 
 ## 9\. Make article preparation repeatable
 
-The manual test is useful, but a normal draft should never need to enter the Git repository merely to be previewed. I created a local Python helper with three operations: prepare, preview and approve.
+The manual test is useful, but ordinary private drafts should stay outside Git until deliberately approved. The Python helper in the appendix provides a single interactive command for preparing, reviewing and optionally committing a new article. It uses Python 3, Hugo and Git; no additional Python packages are required. On Linux, it uses the default desktop browser and supports Tab completion when the Python readline module is available.
 
-The helper uses two separate directories:
+The helper creates its private preview directory alongside the Hugo repository, rather than inside it. For example:
 
-*   `~/workspace/<username>.github.io/`: the public website source.
-*   `~/workspace/.trilium-blog-preview/`: private preparation directories, outside Git.
+*   `~/workspace/<username>.github.io/`: public website source.
+*   `~/workspace/.trilium-blog-preview/`: private preview snapshots.
 
-For example, after exporting a selected note to Downloads, run the following from the Hugo repository (using the helper included in the appendix):
-
-```sh
-python3 scripts/trilium-publish.py prepare "$HOME/Downloads/My article.md" \
-  --slug my-article --title "My article" --date 2026-12-06
-python3 scripts/trilium-publish.py preview my-article
-```
-
-The first command copies the selected Markdown export into a private Hugo content tree, adds front matter, builds HTML and prints a SHA-256 digest. The second starts a loopback-only preview at [http://127.0.0.1:1314/articles/my-article/](http://127.0.0.1:1314/articles/my-article/). The normal Hugo development server on port 1313 still shows the local repository's working files.
-
-Review the prepared Markdown, the rendered page and all links and images. Stop the preview with Ctrl+C when finished. If the article is ready, use the exact digest printed by prepare:
+Save the helper as `scripts/trilium-publish.py` in the Hugo repository and, from that repository, run:
 
 ```sh
-python3 scripts/trilium-publish.py approve my-article --digest <printed-sha256>
+python3 scripts/trilium-publish.py
 ```
 
-The helper checks the prepared bundle and asks for the exact text `APPROVE my-article` before copying it to `content/articles/my-article/`. This does not commit, push or deploy anything. A digest identifies the prepared files; it does not establish that their contents are safe to publish. Review is still necessary.
+Choose **1. Prepare & preview an export**, then enter the selected Markdown export path (Tab completes paths), article title, URL slug, date, optional comma-separated tags, and paths of any selected image attachments. Press Enter after the last image. Check the title and slug rather than blindly accepting the filename-derived defaults.
 
-For selected images, pass `--asset /path/to/image.png` for each image and verify relative links. The helper supports individual Markdown files, refuses existing article directories and does not yet support automated revision updates or full ZIP imports. Keep the original version in Trilium. The private preview can be archived after publication; exported files are not a second authoring system.
+The helper adds JSON front matter, copies only the selected export and attachments into the private content tree and builds a local HTML preview. The browser opens automatically at a loopback-only URL such as [http://127.0.0.1:1314/articles/my-article/](http://127.0.0.1:1314/articles/my-article/). If it does not open, use the displayed URL. The normal Hugo development server on port 1313 still shows the repository's working files. Keep port 1314 free while using the helper.
 
-I tested the preparation and rendering of a harmless single-note export. The test remained outside Git and was deliberately excluded from publication. The complete article-approval workflow will first be exercised with actual publication content.
+Review the rendered article, its Markdown source, relative links and all attachments. Back in the terminal:
+
+1. Answer `y` to the approval question only when ready.
+2. Type `APPROVE` to confirm the selected article. The helper verifies the prepared files against their saved SHA-256 digest and copies the exact reviewed source bundle into the public repository working tree.
+3. Optionally answer `y` to stage the bundle and inspect the Git diff. Type `COMMIT` only if the staged content is appropriate for public release. Existing unrelated staged changes cause the helper to refuse the commit.
+4. Push and explicitly run the GitHub Pages workflow as described in section 10. A local commit alone does not publish the article; a push to a public repository does expose its source.
+
+If not ready to approve, answer `n`. Next time, choose **2. Resume an existing preview** and pick its number from the list of pending previews. The browser opens again, and the saved digest is checked. There is no need to remember a slug or copy a digest between commands.
+
+To update an existing article created by this helper, choose **4. Prepare a revision of an existing article**. Select the article by number and provide the revised Markdown export and any new images. The helper retains the original URL, title, publication date, tags and existing attachments, adds a last-modified date, and prepares a private preview. Approval refuses the update if the original bundle changed after preparation, and preserves a private copy of the previous version. The optional local commit step works as for a new article. Repeat revisions archive an already-approved preview; unfinished previews can be resumed.
+
+The helper accepts individual Markdown exports and individually selected raster images. It rejects pre-existing front matter. Importing complete ZIP archives and replacing existing image files still require separate manual review. Trilium remains the original authoring system. The older explicit prepare, preview and approve subcommands are retained for advanced use.
+
+I tested the complete workflow in a disposable Hugo and Git repository: preparation, declining approval, resuming the saved preview, explicit approval, diff review and local commit. Only the intended sample article was committed. A separate revision test verified that the original remained unchanged before approval, the URL and original date were retained, and only the updated article was committed. Nothing was pushed or deployed during either test. The digest is an integrity check, not a guarantee of confidentiality or a replacement for reviewing the source and rendered article.
 
 ## 10\. Build and publish with GitHub Actions
 
@@ -372,7 +376,14 @@ The workflow runs only when manually dispatched on main. It checks out the pinne
 
 To authenticate the initial Git push over HTTPS, I created a fine-grained GitHub personal access token restricted to the website repository. For this setup, the recommended permissions are Contents and Workflows read/write, plus the automatically included Metadata read permission, with a 90-day expiration. Store it in a password manager rather than in a source file or command history.
 
-Review the exact staged files before the initial commit. For the scaffold, I committed only the public configuration, theme submodule, page templates and deployment workflow. I used a GitHub no-reply commit address instead of a personal contact address.
+Review the exact staged files before the initial commit. For the scaffold, I committed only the public configuration, theme submodule, page templates and deployment workflow. I used a GitHub no-reply commit address instead of a personal contact address. Copy the exact no-reply address shown under GitHub Settings → Emails (it may include a numeric account ID), enable email privacy if desired, and configure it specifically for this repository:
+
+```sh
+git config user.name "Your name"
+git config user.email "YOUR_GITHUB_NOREPLY_ADDRESS"
+```
+
+This affects future commits only; it does not change existing commit history.
 
 ```sh
 git add -- .gitignore .gitmodules hugo.toml archetypes/default.md content/about.md content/archive.md content/search.md content/articles/_index.md themes/PaperMod .github/workflows/hugo.yml
@@ -386,13 +397,20 @@ In the repository's Settings → Pages, select GitHub Actions as the source. Ope
 
 I verified that the initial public site was available at its GitHub Pages address, and that the Articles section remained empty as intended.
 
-For a later approved article, explicitly stage its bundle, inspect the diff, commit and push:
+For a later new article, use the helper in section 9 to approve and optionally create the local commit. If you chose not to commit through the helper, the equivalent manual steps are:
 
 ```sh
 git add -- content/articles/my-article/
 git diff --cached --name-only
 git diff --cached
 git commit -m "Publish my article"
+```
+
+Once the intended local commit is ready, inspect the commits to be pushed and publish the source:
+
+```sh
+git status --short
+git log --oneline origin/main..HEAD
 git push origin main
 ```
 
@@ -428,10 +446,15 @@ Save the following as `scripts/trilium-publish.py` inside the Hugo workspace. It
 #!/usr/bin/env python3
 """Prepare one explicitly selected Markdown export outside Git; promote only after review."""
 import argparse, datetime, hashlib, json, os, re, shutil, subprocess, tempfile
+import functools, glob, http.server, threading, webbrowser
+try:
+    import readline
+except ImportError:
+    readline = None
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGING = Path.home() / "workspace" / ".trilium-blog-preview"
+STAGING = ROOT.parent / ".trilium-blog-preview"
 os.umask(0o077)
 
 def die(message):
@@ -462,31 +485,51 @@ def prepare(args):
     body = source.read_text(encoding="utf-8-sig")
     if body.lstrip().startswith(("+++", "---")):
         die("Existing front matter needs manual review; export plain Markdown.")
+    revision = getattr(args, "revision", False)
     date = str(datetime.date.fromisoformat(args.date))
     target = STAGING / slug
     if target.exists():
-        die(f"Preview already exists at {target}; choose a fresh slug or manually archive the old preview.")
+        if not revision:
+            die(f"Preview already exists at {target}; choose a fresh slug or manually archive the old preview.")
+        previous = json.loads((target / "receipt.json").read_text())
+        original = ROOT / "content" / "articles" / slug
+        if previous.get("site", str(ROOT)) != str(ROOT) or digest(original) != previous.get("sha256"):
+            die("An unfinished preview exists. Resume it with option 2 or archive it yourself.")
+        archive = STAGING / ".archive"
+        archive.mkdir(exist_ok=True)
+        target.rename(archive / f"{slug}-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')}")
     STAGING.mkdir(parents=True, exist_ok=True)
     temp = Path(tempfile.mkdtemp(prefix="prepare-", dir=STAGING))
     try:
         content = temp / "content"
         shutil.copytree(ROOT / "content", content, ignore=shutil.ignore_patterns("test-note"))
         bundle = content / "articles" / slug
-        if bundle.exists():
-            die("That article already exists. Updates require a separate reviewed revision workflow.")
-        bundle.mkdir(parents=True)
-        meta = {"title": args.title, "date": date, "draft": False}
-        if args.tag: meta["tags"] = args.tag
+        base_digest = None
+        if revision:
+            original = ROOT / "content" / "articles" / slug
+            if not original.is_dir() or original.is_symlink():
+                die("Existing article not found.")
+            base_digest = digest(original)
+            if digest(bundle) != base_digest:
+                die("Article changed during preparation.")
+            meta, _ = json.JSONDecoder().raw_decode((bundle / "index.md").read_text().lstrip())
+            meta["lastmod"] = datetime.date.today().isoformat()
+        else:
+            if bundle.exists():
+                die("That article already exists. Choose the revision option.")
+            bundle.mkdir(parents=True)
+            meta = {"title": args.title, "date": date, "draft": False}
+            if args.tag: meta["tags"] = args.tag
         (bundle / "index.md").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n\n" + body + "\n", encoding="utf-8")
         for asset in args.asset:
             file = Path(asset).expanduser().resolve(strict=True)
             if not file.is_file() or file.suffix.lower() not in {".png",".jpg",".jpeg",".webp",".gif"}:
                 die("Select only intended raster image attachments.")
             dest = bundle / file.name
-            if dest.exists(): die("Duplicate filename.")
+            if dest.exists(): die("Attachment already exists; keep the existing image or use a new filename.")
             shutil.copyfile(file, dest)
         checksum = digest(bundle)
-        (temp / "receipt.json").write_text(json.dumps({"slug":slug,"sha256":checksum},indent=2)+"\n")
+        (temp / "receipt.json").write_text(json.dumps({"slug":slug,"sha256":checksum,"site":str(ROOT),"base_sha256":base_digest},indent=2)+"\n")
         subprocess.run(["hugo","--source",str(ROOT),"--contentDir",str(content),"--destination",str(temp/"public"),"--baseURL","http://127.0.0.1:1314/","--minify"],check=True)
         if not (temp/"public"/"articles"/slug/"index.html").is_file(): die("Expected rendered article not found.")
         temp.rename(target)
@@ -510,30 +553,261 @@ def approve(args):
     target=STAGING/slug
     bundle=target/"content"/"articles"/slug
     receipt=json.loads((target/"receipt.json").read_text())
+    if receipt.get("site", str(ROOT)) != str(ROOT): die("Preview belongs to a different Hugo site.")
     if receipt["sha256"] != args.digest or digest(bundle)!=args.digest:
         die("Content differs from the prepared preview; prepare and review again.")
     dest=ROOT/"content"/"articles"/slug
-    if dest.exists(): die("Refusing to overwrite existing article.")
+    base = receipt.get("base_sha256")
+    def verify_base():
+        if base is None:
+            if dest.exists(): die("Refusing to overwrite existing article.")
+        elif not dest.is_dir() or dest.is_symlink() or digest(dest) != base:
+            die("Existing article changed since preview; prepare a fresh revision.")
+    verify_base()
     print("The following files will enter the PUBLIC repository working tree:")
     for file in sorted(bundle.rglob("*")):
         if file.is_file(): print(" ",file.relative_to(bundle))
     print("Review the actual source, rendered page, attachments and links first.")
-    if input(f"Type APPROVE {slug} to copy these exact files: ") != f"APPROVE {slug}":
+    print(f"\nConfirm approval of article: {slug}\nType APPROVE to copy the reviewed files.")
+    if input("Confirmation (leave blank to cancel): ").strip() != "APPROVE":
         die("Cancelled. No files copied.")
     if digest(bundle)!=args.digest: die("Content changed during review.")
-    shutil.copytree(bundle,dest)
+    verify_base()
+    if base is None:
+        shutil.copytree(bundle,dest)
+    else:
+        # Preserve the old bundle privately before promoting the reviewed version.
+        backup = Path(tempfile.mkdtemp(prefix="previous-", dir=target))
+        replacement = backup / "replacement"
+        shutil.copytree(bundle, replacement)
+        if digest(replacement) != args.digest:
+            die("Copied revision differs from the approved preview.")
+        verify_base()
+        dest.rename(backup / "original")
+        try:
+            replacement.rename(dest)
+        except BaseException:
+            (backup / "original").rename(dest)
+            raise
     print("Copied approved files. No Git commit, push or publication was performed.")
     print("Inspect git status and the exact files before committing and pushing.")
 
+def prompt(label, default=None):
+    suffix = f" [{default}]" if default else ""
+    return input(f"{label}{suffix}: ").strip() or (default or "")
+
+def path_prompt(label):
+    """Complete the entire path, including spaces, without shell expansion."""
+    if readline is None:
+        return prompt(label)
+    old = readline.get_completer()
+    delimiters = readline.get_completer_delims()
+    matches = []
+    def complete(value, state):
+        nonlocal matches
+        if state == 0:
+            expanded = os.path.expanduser(value or "")
+            matches = []
+            for match in sorted(glob.glob(glob.escape(expanded) + "*")):
+                display = match
+                if value.startswith("~/"):
+                    display = "~/" + os.path.relpath(match, Path.home())
+                if os.path.isdir(match):
+                    display += "/"
+                matches.append(display)
+        return matches[state] if state < len(matches) else None
+    readline.set_completer_delims("")
+    readline.set_completer(complete)
+    readline.parse_and_bind("tab: complete")
+    try:
+        return prompt(label)
+    finally:
+        readline.set_completer(old)
+        readline.set_completer_delims(delimiters)
+
+def open_preview(url):
+    """Launch the desktop's default browser; always print the URL as fallback."""
+    opener = shutil.which("xdg-open")
+    if opener:
+        try:
+            subprocess.Popen([opener, url], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+            return
+        except OSError:
+            pass
+    if not webbrowser.open(url, new=2):
+        print("Could not open a browser. Open the URL above manually.")
+
+def interactive():
+    print("Trilium Blog Publisher")
+    print("Site:", ROOT)
+    print("Only explicitly selected files enter the private preview.")
+    print("1. Prepare & preview an export")
+    print("2. Resume an existing preview")
+    print("3. Exit")
+    print("4. Prepare a revision of an existing article")
+    choice = prompt("Choose", "1")
+    if choice == "3":
+        return
+    if choice == "1":
+        source = Path(path_prompt("Path to exported Markdown (Tab to complete)")).expanduser().resolve(strict=True)
+        title = prompt("Title", source.stem)
+        slug = valid_slug(prompt("URL slug", re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")))
+        date = prompt("Date", datetime.date.today().isoformat())
+        tags = [t.strip() for t in prompt("Tags (comma separated, optional)").split(",") if t.strip()]
+        assets = []
+        while True:
+            asset = path_prompt("Image attachment path (Tab to complete, Enter when done)")
+            if not asset:
+                break
+            assets.append(asset)
+        prepare(argparse.Namespace(file=str(source), title=title, slug=slug, date=date, tag=tags, asset=assets))
+    elif choice == "4":
+        articles = []
+        for folder in sorted((ROOT / "content" / "articles").iterdir()):
+            if folder.is_symlink() or folder.name in ("test-note", "workflow-test") or not (folder / "index.md").is_file():
+                continue
+            try:
+                meta, _ = json.JSONDecoder().raw_decode((folder / "index.md").read_text().lstrip())
+                if not meta.get("draft", False):
+                    articles.append((folder.name, meta))
+            except (OSError, ValueError):
+                continue
+        if not articles:
+            die("No supported existing articles found.")
+        for i, (slug, meta) in enumerate(articles, 1):
+            print(f"{i}. {meta.get('title', slug)} ({slug})")
+        print("0. Cancel")
+        selected = prompt("Choose article number")
+        if selected == "0": return
+        if not selected.isdigit() or not 1 <= int(selected) <= len(articles):
+            die("Invalid selection.")
+        slug, meta = articles[int(selected)-1]
+        source = path_prompt("Path to revised Markdown export (Tab to complete)")
+        assets = []
+        while True:
+            asset = path_prompt("New image attachment path (Enter when done)")
+            if not asset: break
+            assets.append(asset)
+        prepare(argparse.Namespace(file=source, title=meta.get("title",slug), slug=slug, date=meta["date"], tag=meta.get("tags"), asset=assets, revision=True))
+    elif choice == "2":
+        previews = []
+        for folder in sorted(STAGING.iterdir() if STAGING.is_dir() else [], key=lambda p: p.name):
+            slug = folder.name
+            if folder.is_symlink() or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or slug == "test-note":
+                continue
+            try:
+                receipt = json.loads((folder / "receipt.json").read_text())
+                if receipt.get("site", str(ROOT)) != str(ROOT) or receipt.get("slug") != slug:
+                    continue
+                if not (folder / "public" / "articles" / slug / "index.html").is_file():
+                    continue
+                existing = ROOT / "content" / "articles" / slug
+                base = receipt.get("base_sha256")
+                if base is None and existing.exists():
+                    continue
+                if base is not None and (not existing.is_dir() or digest(existing) != base):
+                    continue
+                source = (folder / "content" / "articles" / slug / "index.md").read_text()
+                meta, _ = json.JSONDecoder().raw_decode(source.lstrip())
+                previews.append((slug, meta.get("title", slug)))
+            except (OSError, ValueError):
+                continue
+        if not previews:
+            print("No pending private previews found.")
+            return
+        print("\nSaved private previews:")
+        for index, (slug, title) in enumerate(previews, 1):
+            print(f"{index}. {title} ({slug})")
+        print("0. Cancel")
+        while True:
+            selection = prompt("Choose preview number")
+            if selection == "0":
+                return
+            if selection.isdigit() and 1 <= int(selection) <= len(previews):
+                slug = previews[int(selection) - 1][0]
+                break
+            print("Please enter one of the listed numbers.")
+    else:
+        die("Unknown choice.")
+    target = STAGING / slug
+    receipt = json.loads((target / "receipt.json").read_text())
+    if receipt.get("site", str(ROOT)) != str(ROOT):
+        die("Preview belongs to a different Hugo site.")
+    bundle = target / "content" / "articles" / slug
+    if digest(bundle) != receipt["sha256"]:
+        die("The prepared source changed; prepare and review it again.")
+    page = target / "public" / "articles" / slug / "index.html"
+    if not page.is_file():
+        die("Rendered preview is missing.")
+    class QuietPreviewHandler(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, format, *args):
+            # Keep browser requests from overwriting interactive prompts.
+            pass
+    handler = functools.partial(QuietPreviewHandler, directory=str(target / "public"))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 1314), handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:1314/articles/{slug}/"
+        print("\nReview the article in your browser:", url)
+        print("Review the exact Markdown and attachments here:", bundle)
+        open_preview(url)
+        try:
+            if prompt("After reviewing in the browser, approve this article? (y/N)").lower() != "y":
+                print("Preview saved privately. Resume it later with option 2.")
+                return
+            approve(argparse.Namespace(slug=slug, digest=receipt["sha256"]))
+        finally:
+            server.shutdown()
+            thread.join()
+    relative = f"content/articles/{slug}"
+    print("\nApproved locally. Nothing has been pushed.")
+    if prompt("Stage and review the approved article for a local commit? (y/N)").lower() != "y":
+        print("You can commit it later from the repository.")
+        return
+    def git(*args, **kwargs):
+        return subprocess.run(["git", "-C", str(ROOT), *args], check=True, **kwargs)
+    if git("diff", "--cached", "--name-only", capture_output=True, text=True).stdout.strip():
+        die("There are already staged changes. Commit or unstage those yourself first.")
+    if digest(ROOT / relative) != receipt["sha256"]:
+        die("The copied article changed; review it again before committing.")
+    git("add", "--", relative)
+    git("--no-pager", "diff", "--cached", "--", relative)
+    print(f"\nConfirm local commit of article: {slug}\nType COMMIT to commit the reviewed files.")
+    if prompt("Confirmation (leave blank to cancel)") != "COMMIT":
+        print("Commit cancelled. The selected article remains staged for your review.")
+        return
+    staged = git("diff", "--cached", "--name-only", "-z", capture_output=True).stdout
+    names = [name.decode() for name in staged.split(b"\0") if name]
+    if not names or any(not name.startswith(relative + "/") for name in names):
+        die("Staged files changed; inspect them before committing.")
+    if digest(ROOT / relative) != receipt["sha256"]:
+        die("The article changed; inspect staged changes before committing.")
+    git("commit", "-m", f"{'Update' if receipt.get('base_sha256') else 'Publish'} article: {slug}")
+    print("Local commit created. When you are ready to publish, run git push and trigger your GitHub Pages workflow.")
+
 parser=argparse.ArgumentParser(description=__doc__)
-commands=parser.add_subparsers(dest="command",required=True)
+commands=parser.add_subparsers(dest="command")
 p=commands.add_parser("prepare")
 p.add_argument("file"); p.add_argument("--slug",required=True); p.add_argument("--title",required=True)
-p.add_argument("--date",default=datetime.date.today().isoformat()); p.add_argument("--tag",action="append"); p.add_argument("--asset",action="append",default=[])
+p.add_argument("--revision",action="store_true"); p.add_argument("--date",default=datetime.date.today().isoformat()); p.add_argument("--tag",action="append"); p.add_argument("--asset",action="append",default=[])
 p.set_defaults(func=prepare)
 p=commands.add_parser("preview"); p.add_argument("slug"); p.set_defaults(func=preview)
 p=commands.add_parser("approve"); p.add_argument("slug"); p.add_argument("--digest",required=True); p.set_defaults(func=approve)
-args=parser.parse_args(); args.func(args)
+def main():
+    args = parser.parse_args()
+    if args.command:
+        args.func(args)
+    else:
+        try:
+            interactive()
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled. Nothing was published.")
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            die(str(exc))
+
+if __name__ == "__main__":
+    main()
 ```
 
 ## References
@@ -545,3 +819,4 @@ args=parser.parse_args(); args.func(args)
 *   [Trilium Markdown note type and attachments](https://docs.triliumnotes.org/user-guide/note-types/markdown)
 *   [Hugo deployment to GitHub Pages](https://gohugo.io/host-and-deploy/deploy-to-github-pages/)
 *   [Cloudflare Web Analytics setup](https://developers.cloudflare.com/web-analytics/get-started/)
+
