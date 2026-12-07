@@ -1,0 +1,20 @@
+{{- if and hugo.IsProduction (not hugo.IsServer) .IsPage (eq .Section "articles") (not .Draft) (eq (urls.Parse .Site.BaseURL).Host "alhaddad-nasry.github.io") }}
+<section class="article-comments" aria-label="Comments">
+  <script src="https://giscus.app/client.js"
+          data-repo="alhaddad-nasry/alhaddad-nasry.github.io"
+          data-repo-id="R_kgDOWJVw_w"
+          data-category="Announcements"
+          data-category-id="DIC_kwDOWJVw_84DM6Yl"
+          data-mapping="pathname"
+          data-strict="1"
+          data-reactions-enabled="1"
+          data-emit-metadata="0"
+          data-input-position="top"
+          data-theme="preferred_color_scheme"
+          data-lang="en"
+          data-loading="lazy"
+          crossorigin="anonymous"
+          async>
+  </script>
+</section>
+{{- end }}

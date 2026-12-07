@@ -15,6 +15,7 @@ buildDrafts = false
   ShowCodeCopyButtons = true
   ShowToc = true
   mainSections = ["articles"]
+  comments = true
 
 [params.homeInfoParams]
   Title = "Nasry Al-Haddad"
